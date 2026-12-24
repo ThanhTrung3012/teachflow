@@ -11,13 +11,13 @@
 //  dữ liệu lưu ngay trong trình duyệt này để bạn dùng thử trước.
 // ============================================================
 export const firebaseConfig = {
-  apiKey: "AIzaSyCIRxeUm7Wkwt609qCs_Fr9nzCuTler4q4",
-  authDomain: "teachflow-91287.firebaseapp.com",
-  projectId: "teachflow-91287",
-  storageBucket: "teachflow-91287.firebasestorage.app",
-  messagingSenderId: "349737539299",
-  appId: "1:349737539299:web:8f8b3b44ef692308e797d6",
-  measurementId: "G-4LZRCXVH6S"
+  apiKey: "AIzaSyDzGBRQogt0JpogyJNytr3IlcLWwkEUJM4",
+  authDomain: "teachflow-bc6c5.firebaseapp.com",
+  projectId: "teachflow-bc6c5",
+  storageBucket: "teachflow-bc6c5.firebasestorage.app",
+  messagingSenderId: "251457090987",
+  appId: "1:251457090987:web:8ea361f7ec9a94cae30eee",
+  measurementId: "G-F69R0PTFRP"
 };
 
 export function isFirebaseConfigured() {
