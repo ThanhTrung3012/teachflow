@@ -1,14 +1,16 @@
-// Các form dạng hộp thoại: lớp học, buổi dạy (chính / Trial / dạy bù), lịch cá nhân.
+// Các form dạng hộp thoại SoftUI: lớp học, buổi dạy (chính / Trial / dạy bù), lịch cá nhân.
 import {
-  esc, todayISO, addDays, fmtDate, fmtDM, hoursBetween, timeToMin, DOW_SHORT, DOW_ORDER, norm, weekday, DOW_FULL,
+  esc, todayISO, addDays, fmtDate, hoursBetween, timeToMin, DOW_ORDER, norm, weekday, DOW_FULL,
 } from './util.js';
-import { TYPE_LABEL, STATUS_LABEL, CLASS_STATUS_LABEL, CLASS_TYPE_LABEL, calcAmount, isCounted } from './calc.js';
+import { TYPE_LABEL, STATUS_LABEL, CLASS_STATUS_LABEL, CLASS_TYPE_LABEL, calcAmount } from './calc.js';
 import { generateSlots } from './schedule.js';
 import * as store from './store.js';
-import { openModal, confirmDialog, toast, typeBadge, $, $$ } from './ui.js';
+import { openModal, confirmDialog, toast, typeBadge, icon, $, $$ } from './ui.js';
 
-const field = (label, input, cls = '') => `<label class="field ${cls}"><span>${label}</span>${input}</label>`;
-const opts = (map, selected) => Object.entries(map).map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(l)}</option>`).join('');
+const field = (label, input, cls = '') =>
+  `<div class="form-field ${cls}"><label>${label}</label><div class="control-wrap">${input}</div></div>`;
+const opts = (map, selected) =>
+  Object.entries(map).map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 // ======================================================================
 //  FORM LỚP HỌC
@@ -25,29 +27,34 @@ export function openClassForm(cls = null, onDone) {
     <label class="chip-check"><input type="checkbox" name="days" value="${d}" ${c.studyDays.includes(d) ? 'checked' : ''}><span>${d === 0 ? 'CN' : 'Thứ ' + (d + 1)}</span></label>`).join('');
 
   const body = `
-  <form id="class-form" class="form-grid" autocomplete="off" novalidate>
-    ${field('Mã lớp *', `<input name="classCode" required value="${esc(c.classCode)}" placeholder="VD: WEB-JSI15">`)}
-    ${field('Tên lớp *', `<input name="className" required value="${esc(c.className)}" placeholder="VD: Web cơ bản tối 2-4">`)}
-    ${field('Khóa học', `<input name="course" value="${esc(c.course)}" placeholder="VD: Web Developer Basic">`)}
-    ${field('Loại lớp', `<select name="classType">${opts(CLASS_TYPE_LABEL, c.classType)}</select>`)}
-    ${field('Học viên', `<input name="students" value="${esc(c.students)}" placeholder="Tên học viên / nhóm">`, 'span-2')}
-    ${field('Ngày bắt đầu *', `<input type="date" name="startDate" required value="${c.startDate}">`)}
-    ${field('Ngày kết thúc dự kiến *', `<input type="date" name="endDate" required value="${c.endDate}">`)}
-    <div class="field span-2"><span>Các ngày học trong tuần *</span><div class="chip-row">${dayBoxes}</div></div>
-    ${field('Giờ bắt đầu *', `<input type="time" name="startTime" required value="${c.startTime}">`)}
-    ${field('Giờ kết thúc *', `<input type="time" name="endTime" required value="${c.endTime}">`)}
-    ${field('Số giờ mỗi buổi', `<input type="number" name="duration" min="0.25" step="0.25" value="${c.duration}">`)}
-    ${field('Đơn giá mỗi giờ (đ) *', `<input type="number" name="hourlyRate" min="0" step="1000" required value="${c.hourlyRate}">`)}
-    ${field('Trạng thái', `<select name="status">${opts(CLASS_STATUS_LABEL, c.status)}</select>`)}
-    ${field('Ghi chú', `<textarea name="note" rows="2">${esc(c.note || '')}</textarea>`, 'span-2')}
-    <div class="span-2 info-box" id="class-preview"></div>
-    ${isEdit ? `<div class="span-2 hint">Khi sửa lịch học / giờ / đơn giá: các buổi <b>"Dự kiến"</b> chưa chỉnh tay sẽ được cập nhật. Buổi <b>đã dạy</b>, buổi <b>nghỉ</b> và buổi bạn đã chỉnh tay được giữ nguyên.</div>` : ''}
+  <form id="class-form" class="form-sheet" autocomplete="off" novalidate>
+    <div class="form-grid">
+      ${field('Mã lớp *', `<input name="classCode" required value="${esc(c.classCode)}" placeholder="VD: WEB-JSI15">`)}
+      ${field('Tên lớp *', `<input name="className" required value="${esc(c.className)}" placeholder="VD: Web cơ bản tối 2-4">`)}
+      ${field('Khóa học', `<input name="course" value="${esc(c.course)}" placeholder="VD: Web Developer Basic">`)}
+      ${field('Loại lớp', `<select name="classType">${opts(CLASS_TYPE_LABEL, c.classType)}</select>`)}
+      ${field('Học viên', `<input name="students" value="${esc(c.students)}" placeholder="Tên học viên / nhóm">`, 'full')}
+      ${field('Ngày bắt đầu *', `<input type="date" name="startDate" required value="${c.startDate}">`)}
+      ${field('Ngày kết thúc dự kiến *', `<input type="date" name="endDate" required value="${c.endDate}">`)}
+      <div class="form-field full"><label>Các ngày học trong tuần *</label><div class="chip-row">${dayBoxes}</div></div>
+      ${field('Giờ bắt đầu *', `<input type="time" name="startTime" required value="${c.startTime}">`)}
+      ${field('Giờ kết thúc *', `<input type="time" name="endTime" required value="${c.endTime}">`)}
+      ${field('Số giờ mỗi buổi', `<input type="number" name="duration" min="0.25" step="0.25" value="${c.duration}">`)}
+      ${field('Đơn giá mỗi giờ (đ) *', `<input type="number" name="hourlyRate" min="0" step="1000" required value="${c.hourlyRate}">`)}
+      ${field('Trạng thái', `<select name="status">${opts(CLASS_STATUS_LABEL, c.status)}</select>`)}
+      ${field('Ghi chú', `<textarea name="note" rows="2">${esc(c.note || '')}</textarea>`, 'full')}
+    </div>
+    <div class="info-callout" id="class-preview" style="margin-top:14px"></div>
+    ${isEdit ? `<p class="form-hint">Khi sửa lịch học / giờ / đơn giá: các buổi <b>"Dự kiến"</b> chưa chỉnh tay sẽ được cập nhật. Buổi <b>đã dạy</b>, buổi <b>nghỉ</b> và buổi bạn đã chỉnh tay được giữ nguyên.</p>` : ''}
   </form>`;
 
   const m = openModal({
     title: isEdit ? `Sửa lớp ${c.classCode}` : 'Thêm lớp mới',
-    body, wide: true,
-    footer: `<button class="btn" data-close>Hủy</button><button class="btn btn-primary" id="class-save">${isEdit ? 'Lưu thay đổi' : 'Tạo lớp & sinh lịch'}</button>`,
+    subtitle: isEdit ? 'Cập nhật thông tin và lịch giảng dạy của lớp.' : 'Tạo lớp mới và tự động sinh lịch các buổi học.',
+    iconName: 'box',
+    body,
+    wide: true,
+    footer: `<button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="button" id="class-save">${icon('check')}${isEdit ? 'Lưu thay đổi' : 'Tạo lớp & sinh lịch'}</button>`,
   });
   const form = $('#class-form', m.el);
   let durationManual = isEdit && Number(c.duration) !== hoursBetween(c.startTime, c.endTime);
@@ -68,10 +75,10 @@ export function openClassForm(cls = null, onDone) {
     const v = read();
     const slots = generateSlots(v.startDate, v.endDate, v.studyDays);
     const box = $('#class-preview', m.el);
-    if (!slots.length) box.innerHTML = '⚠️ Với ngày & thứ học đã chọn, hệ thống chưa tạo được buổi nào.';
+    if (!slots.length) box.innerHTML = 'Với ngày &amp; thứ học đã chọn, hệ thống chưa tạo được buổi nào.';
     else {
-      const total = (slots.length * v.duration);
-      box.innerHTML = `📅 Khoảng này có <b>${slots.length} buổi</b> (${fmtDate(slots[0])} → ${fmtDate(slots.at(-1))}), tổng <b>${Math.round(total * 100) / 100} giờ</b>.
+      const total = slots.length * v.duration;
+      box.innerHTML = `Khoảng này có <b>${slots.length} buổi</b> (${fmtDate(slots[0])} → ${fmtDate(slots.at(-1))}), tổng <b>${Math.round(total * 100) / 100} giờ</b>.
         ${slots[0] !== v.startDate ? `<br><span class="muted">Buổi đầu tiên là ${DOW_FULL[weekday(slots[0])]} ${fmtDate(slots[0])} vì ${fmtDate(v.startDate)} là ${DOW_FULL[weekday(v.startDate)]}, không nằm trong các thứ học.</span>` : ''}`;
     }
   };
@@ -83,14 +90,16 @@ export function openClassForm(cls = null, onDone) {
     }
     refresh();
   });
+  form.addEventListener('change', refresh);
   refresh();
 
   $('#class-save', m.el).addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
     const v = read();
     const err = validateClass(v, cls?.id);
     if (err) return toast(err, 'err');
     if (!v.duration) v.duration = hoursBetween(v.startTime, v.endTime);
-    e.target.disabled = true;
+    btn.disabled = true;
     try {
       const r = await store.saveClass(v, cls?.id);
       toast(isEdit ? (r.regenerated ? 'Đã lưu lớp và cập nhật lịch các buổi chưa dạy.' : 'Đã lưu lớp.') : `Đã tạo lớp ${v.classCode} và ${r.created} buổi học.`);
@@ -98,7 +107,7 @@ export function openClassForm(cls = null, onDone) {
       onDone?.(r);
     } catch (ex) {
       toast(store.friendlyError(ex), 'err');
-      e.target.disabled = false;
+      btn.disabled = false;
     }
   });
 }
@@ -136,10 +145,9 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
   const cancelledMain = isEdit && t === 'main' && d.status === 'cancelled';
   const dis = cancelledMain ? 'disabled' : '';
 
-  // --- phần riêng theo loại ---
   let head = '', specific = '';
   if (isEdit && t === 'main') {
-    head = `<div class="info-box span-2">${typeBadge('main')} <b>${esc(d.classCode)}</b> · ${esc(d.className)}${d.course ? ' · ' + esc(d.course) : ''}
+    head = `<div class="info-callout full">${typeBadge('main')} <b>${esc(d.classCode)}</b> · ${esc(d.className)}${d.course ? ' · ' + esc(d.course) : ''}
       ${d.lessonNo ? ` · <b>Buổi ${d.lessonNo}</b>` : ' · <b>Buổi nghỉ</b> (không đánh số)'}<br>
       <span class="muted">GV chính: ${esc(d.mainTeacher)} · GV dạy: ${esc(d.actualTeacher)}${d.student ? ' · HV: ' + esc(d.student) : ''}</span></div>`;
   }
@@ -147,57 +155,67 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
     specific = `
       ${field('Học viên', `<input name="student" value="${esc(d.student)}" placeholder="Tên học viên trải nghiệm">`)}
       ${field('Khóa học', `<input name="course" value="${esc(d.course)}">`)}
-      ${field('Giáo viên dạy', `<input name="actualTeacher" value="${esc(d.actualTeacher || me)}">`, 'span-2')}`;
+      ${field('Giáo viên dạy', `<input name="actualTeacher" value="${esc(d.actualTeacher || me)}">`, 'full')}`;
   }
   if (t === 'makeup') {
     const classOpts = store.classesList().map((c) => `<option value="${c.id}" ${c.id === d.classId ? 'selected' : ''}>${esc(c.classCode)} — ${esc(c.className)}</option>`).join('');
     specific = `
-      <div class="field span-2"><span>Dạy bù cho</span>
-        <div class="seg">
-          <label><input type="radio" name="makeupFor" value="own" ${d.makeupFor !== 'other' ? 'checked' : ''}> Lớp của tôi</label>
-          <label><input type="radio" name="makeupFor" value="other" ${d.makeupFor === 'other' ? 'checked' : ''}> Lớp của giáo viên khác (dạy thay)</label>
+      <div class="form-field full"><label>Dạy bù cho</label>
+        <div class="seg-radios">
+          <label class="seg-radio"><input type="radio" name="makeupFor" value="own" ${d.makeupFor !== 'other' ? 'checked' : ''}> Lớp của tôi</label>
+          <label class="seg-radio"><input type="radio" name="makeupFor" value="other" ${d.makeupFor === 'other' ? 'checked' : ''}> Lớp của giáo viên khác (dạy thay)</label>
         </div></div>
-      <div class="span-2 form-grid sub" data-show="own">
-        ${field('Lớp', `<select name="classId"><option value="">— Chọn lớp —</option>${classOpts}</select>`, 'span-2')}
+      <div class="full form-grid" data-show="own">
+        ${field('Lớp', `<select name="classId"><option value="">— Chọn lớp —</option>${classOpts}</select>`, 'full')}
       </div>
-      <div class="span-2 form-grid sub" data-show="other">
+      <div class="full form-grid" data-show="other">
         ${field('Mã lớp', `<input name="otherCode" value="${esc(d.makeupFor === 'other' ? d.classCode : '')}" placeholder="VD: PY02">`)}
         ${field('Khóa học', `<input name="otherCourse" value="${esc(d.makeupFor === 'other' ? d.course : '')}">`)}
         ${field('Giáo viên chính của lớp', `<input name="otherMain" value="${esc(d.makeupFor === 'other' ? d.mainTeacher : '')}" placeholder="VD: Nam">`)}
         ${field('Học viên', `<input name="otherStudent" value="${esc(d.makeupFor === 'other' ? d.student : '')}">`)}
       </div>
-      ${field('Giáo viên thực tế dạy', `<input name="actualTeacher" value="${esc(d.actualTeacher || me)}">`, 'span-2')}
-      <div class="span-2 hint" id="teacher-hint"></div>`;
+      ${field('Giáo viên thực tế dạy', `<input name="actualTeacher" value="${esc(d.actualTeacher || me)}">`, 'full')}
+      <div class="full muted small" id="teacher-hint"></div>`;
   }
   if (t === 'personal') {
     specific = field('Tiêu đề *', `<input name="title" required value="${esc(d.title || '')}" list="personal-suggest" placeholder="Họp, đào tạo, việc cá nhân, nghỉ…">
-      <datalist id="personal-suggest"><option>Họp</option><option>Đào tạo</option><option>Công việc cá nhân</option><option>Nghỉ</option><option>Công việc khác</option></datalist>`, 'span-2');
+      <datalist id="personal-suggest"><option>Họp</option><option>Đào tạo</option><option>Công việc cá nhân</option><option>Nghỉ</option><option>Công việc khác</option></datalist>`, 'full');
   }
 
   const billing = t === 'personal' ? '' : `
     ${field('Đơn giá (đ/giờ)', `<input type="number" name="hourlyRate" min="0" step="1000" value="${d.hourlyRate}" ${dis}>`)}
-    <div class="field"><span>Thành tiền</span><output id="amount-out" class="amount-out"></output></div>
+    <div class="form-field"><label>Thành tiền</label><output id="amount-out" class="amount-out"></output></div>
     ${field('Trạng thái', `<select name="status">${statusOptions(t, d.status)}</select>`)}
-    <label class="field check-field"><span>Tính công</span><span class="switch"><input type="checkbox" name="countWork" ${d.countWork ? 'checked' : ''} ${dis}><i></i><b>${'Có'}</b></span></label>`;
+    <div class="form-field"><label>Tính công</label>
+      <label class="setting-row" style="padding:8px 12px;border:1px solid transparent;border-radius:11px;background:var(--recessed-background);box-shadow:var(--inset-shadow);min-height:43px">
+        <span id="countwork-state" style="font-weight:600;font-size:13px">${d.countWork ? 'Có' : 'Không'}</span>
+        <input class="switch" type="checkbox" role="switch" name="countWork" ${d.countWork ? 'checked' : ''} ${dis}>
+      </label>
+    </div>`;
 
   const body = `
-  <form id="event-form" class="form-grid" autocomplete="off" novalidate>
-    ${head}${specific}
-    ${field('Ngày *', `<input type="date" name="date" required value="${d.date}" ${dis}>`)}
-    ${t === 'personal' ? '<div></div>' : field('Số giờ', `<input type="number" name="hours" min="0" step="0.25" value="${Math.round((d.hours || 0) * 100) / 100}" ${dis}>`)}
-    ${field('Giờ bắt đầu *', `<input type="time" name="startTime" required value="${d.startTime}" ${dis}>`)}
-    ${field('Giờ kết thúc *', `<input type="time" name="endTime" required value="${d.endTime}" ${dis}>`)}
-    ${billing}
-    ${field('Ghi chú', `<textarea name="note" rows="2">${esc(d.note || '')}</textarea>`, 'span-2')}
-    <div class="span-2 hint" id="event-hint"></div>
+  <form id="event-form" class="form-sheet" autocomplete="off" novalidate>
+    <div class="form-grid">
+      ${head}${specific}
+      ${field('Ngày *', `<input type="date" name="date" required value="${d.date}" ${dis}>`)}
+      ${t === 'personal' ? '<div></div>' : field('Số giờ', `<input type="number" name="hours" min="0" step="0.25" value="${Math.round((d.hours || 0) * 100) / 100}" ${dis}>`)}
+      ${field('Giờ bắt đầu *', `<input type="time" name="startTime" required value="${d.startTime}" ${dis}>`)}
+      ${field('Giờ kết thúc *', `<input type="time" name="endTime" required value="${d.endTime}" ${dis}>`)}
+      ${billing}
+      ${field('Ghi chú', `<textarea name="note" rows="2">${esc(d.note || '')}</textarea>`, 'full')}
+    </div>
+    <p class="form-hint" id="event-hint" style="display:none"></p>
   </form>`;
 
   const canDelete = isEdit && t !== 'main';
   const m = openModal({
     title: isEdit ? `Chi tiết — ${TYPE_LABEL[t]}` : `Thêm ${TYPE_LABEL[t].toLowerCase()}`,
-    body, wide: true,
-    footer: `${canDelete ? '<button class="btn btn-danger-ghost" id="event-del" style="margin-right:auto">Xóa</button>' : ''}
-      <button class="btn" data-close>Đóng</button><button class="btn btn-primary" id="event-save">${isEdit ? 'Lưu' : 'Thêm'}</button>`,
+    subtitle: isEdit ? fmtDate(d.date) : 'Điền thông tin lịch trình và xác nhận tính công.',
+    iconName: t === 'personal' ? 'document' : 'clock',
+    body,
+    wide: true,
+    footer: `${canDelete ? `<button class="btn btn-danger" type="button" id="event-del" style="margin-inline-end:auto">${icon('trash')}Xóa</button>` : ''}
+      <button class="btn" type="button" data-close>Đóng</button><button class="btn btn-primary" type="button" id="event-save">${icon('check')}${isEdit ? 'Lưu' : 'Thêm'}</button>`,
   });
   const form = $('#event-form', m.el);
   let hoursManual = isEdit && t !== 'personal' && Math.abs((d.hours || 0) - hoursBetween(d.startTime, d.endTime)) > 1e-6;
@@ -208,22 +226,32 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
       $$('[data-show]', m.el).forEach((el) => el.classList.toggle('hidden', el.dataset.show !== mode));
       const mineName = norm(form.actualTeacher.value) === norm(me) || !form.actualTeacher.value.trim();
       $('#teacher-hint', m.el).innerHTML = mineName
-        ? (mode === 'other' ? 'ℹ️ Bạn dạy thay lớp của giáo viên khác: buổi này được tính vào công của <b>bạn</b> (người thực tế đứng lớp).' : '')
-        : '⚠️ Giáo viên thực tế dạy không phải bạn → buổi này <b>không</b> được tính vào giờ công của bạn.';
+        ? (mode === 'other' ? 'Bạn dạy thay lớp của giáo viên khác: buổi này được tính vào công của <b>bạn</b> (người thực tế đứng lớp).' : '')
+        : 'Giáo viên thực tế dạy không phải bạn → buổi này <b>không</b> được tính vào giờ công của bạn.';
     }
-    if (t === 'personal') { $('#event-hint', m.el).textContent = 'Lịch cá nhân không tính vào giờ công.'; return; }
+    const hint = $('#event-hint', m.el);
+    if (t === 'personal') {
+      hint.style.display = 'block';
+      hint.textContent = 'Lịch cá nhân không tính vào giờ công.';
+      return;
+    }
     const h = Number(form.hours.value) || 0;
     const rate = Number(form.hourlyRate.value) || 0;
     const mine = t !== 'makeup' && t !== 'trial' ? true : (norm(form.actualTeacher?.value) === norm(me) || !form.actualTeacher?.value.trim());
     const counted = form.countWork.checked && form.status.value !== 'cancelled' && mine;
     $('#amount-out', m.el).textContent = counted ? `${calcAmount(h, rate).toLocaleString('vi-VN')}đ` : '0đ (không tính công)';
-    $('.switch b', m.el).textContent = form.countWork.checked ? 'Có' : 'Không';
-    const hint = $('#event-hint', m.el);
-    hint.textContent = '';
+    const cwState = $('#countwork-state', m.el);
+    if (cwState) cwState.textContent = form.countWork.checked ? 'Có' : 'Không';
+
+    hint.innerHTML = '';
+    hint.style.display = 'none';
     if (isEdit && t === 'main' && !cancelledMain && form.status.value === 'cancelled') {
-      hint.innerHTML = '⚠️ Chọn <b>Nghỉ</b>: buổi này được giữ lại trong lịch sử, các buổi sau tự lùi 1 buổi và hệ thống thêm 1 buổi vào cuối.';
+      hint.style.display = 'block';
+      hint.innerHTML = 'Chọn <b>Nghỉ</b>: buổi này được giữ lại trong lịch sử, các buổi sau tự lùi 1 buổi và hệ thống thêm 1 buổi vào cuối.';
+    } else if (cancelledMain) {
+      hint.style.display = 'block';
+      hint.innerHTML = 'Buổi đã nghỉ. Đổi trạng thái về "Dự kiến" để khôi phục (buổi bù tự thêm vào cuối sẽ được gỡ nếu chưa dạy).';
     }
-    if (cancelledMain) hint.innerHTML = 'Buổi đã nghỉ. Đổi trạng thái về "Dự kiến" để khôi phục (buổi bù tự thêm vào cuối sẽ được gỡ nếu chưa dạy).';
   };
 
   form.addEventListener('input', (e) => {
@@ -241,11 +269,11 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
   refresh();
 
   $('#event-save', m.el).addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
     try {
       const fd = new FormData(form);
       let patch;
       if (cancelledMain) {
-        // buổi đã nghỉ: các ô bị khóa, chỉ đổi trạng thái (khôi phục) hoặc ghi chú
         patch = { status: fd.get('status'), note: (fd.get('note') || '').trim() };
       } else {
         const common = {
@@ -291,11 +319,10 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
         }
       }
 
-      // Xác nhận khi cho nghỉ buổi lớp chính
       if (isEdit && t === 'main' && !cancelledMain && patch.status === 'cancelled') {
         if (!(await confirmCancel(id))) return;
       }
-      e.target.disabled = true;
+      btn.disabled = true;
       let result;
       if (isEdit) result = await store.updateEvent(id, patch);
       else if (t === 'personal') await store.createPersonal(patch);
@@ -305,7 +332,7 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
       onDone?.();
     } catch (ex) {
       toast(store.friendlyError(ex), 'err');
-      e.target.disabled = false;
+      btn.disabled = false;
     }
   });
 

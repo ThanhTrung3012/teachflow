@@ -1,7 +1,7 @@
-// Theo dõi các nguồn thu nhập tự khai báo theo năm, tách biệt bảng lương KPI.
+// Trang Thu nhập năm SoftUI: theo dõi thu nhập tự khai báo theo năm, tách biệt bảng lương KPI.
 import { money } from '../util.js';
 import * as store from '../store.js';
-import { toast } from '../ui.js';
+import { toast, icon, headHTML } from '../ui.js';
 
 const FIELDS = [
   ['trackedSalary', 'Tiền lương'],
@@ -25,21 +25,56 @@ export function render(root) {
   const thisYear = new Date().getFullYear();
 
   root.innerHTML = `
-    <div class="page-head income-head">
-      <div><p class="eyebrow">KẾ HOẠCH TÀI CHÍNH CÁ NHÂN</p><h1>Thu nhập năm <span class="muted">${selectedYear}</span></h1><p class="muted">Ghi lại thu nhập theo tháng để theo dõi tổng và mức trung bình.</p></div>
-      <div class="btn-row"><label class="income-year-label" for="income-year">Năm</label><select id="income-year" aria-label="Chọn năm">${Array.from({ length: 7 }, (_, i) => thisYear - 3 + i).map((y) => `<option value="${y}" ${y === selectedYear ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+    ${headHTML(
+      `Thu nhập năm ${selectedYear}`,
+      'Ghi lại thu nhập theo tháng để theo dõi tổng và mức trung bình.',
+      `<div class="select-field"><label for="income-year">Năm:</label><select id="income-year" aria-label="Chọn năm">${Array.from({ length: 7 }, (_, i) => thisYear - 3 + i).map((y) => `<option value="${y}" ${y === selectedYear ? 'selected' : ''}>${y}</option>`).join('')}</select></div>`,
+    )}
+
+    <div class="metric-grid">
+      <article class="glass-card metric">
+        <div class="metric-label">Tổng lương và thưởng năm<span class="metric-icon">${icon('wallet')}</span></div>
+        <strong class="salary-value" id="income-summary-total">${money(annual)}</strong>
+        <small id="income-summary-months">${filledMonths ? `Đã ghi ${filledMonths}/12 tháng` : 'Chưa có dữ liệu'}</small>
+      </article>
+      <article class="glass-card metric">
+        <div class="metric-label">Trung bình / tháng<span class="metric-icon">${icon('chart')}</span></div>
+        <strong class="salary-value" id="income-summary-average">${money(average)}</strong>
+        <small id="income-summary-average-note">Tính trên ${filledMonths} tháng có lương hoặc thưởng</small>
+      </article>
+      <article class="glass-card metric">
+        <div class="metric-label">Tổng tiền lương<span class="metric-icon">${icon('receipt')}</span></div>
+        <strong class="salary-value" id="income-summary-salary">${money(totalFor('trackedSalary'))}</strong>
+        <small>Trong năm ${selectedYear}</small>
+      </article>
     </div>
-    <div class="stat-grid income-stats">
-      <div class="stat stat-accent"><span>Tổng lương và thưởng năm</span><b class="salary-value" id="income-summary-total">${money(annual)}</b><em id="income-summary-months">${filledMonths ? `Đã ghi ${filledMonths}/12 tháng` : 'Chưa có dữ liệu'}</em></div>
-      <div class="stat"><span>Trung bình lương và thưởng / tháng</span><b class="salary-value" id="income-summary-average">${money(average)}</b><em id="income-summary-average-note">Tính trên ${filledMonths} tháng có lương hoặc thưởng</em></div>
-      <div class="stat"><span>Tổng tiền lương</span><b class="salary-value" id="income-summary-salary">${money(totalFor('trackedSalary'))}</b><em>Trong năm ${selectedYear}</em></div>
-    </div>
-    <section class="card income-card">
-      <div class="income-table-head"><div><h2>Thu nhập theo tháng</h2><p class="muted">Ghi tổng tiền giờ dạy dư của quý vào tháng cuối quý. Khoản này không cộng vào tổng lương, thưởng hay trung bình.</p></div><span class="income-lock-note">▣ Dữ liệu riêng tư của bạn</span></div>
-      <div class="table-wrap"><table class="tbl income-table"><thead><tr><th>Tháng</th><th>Tiền lương</th><th>Tiền thưởng</th><th>${QUARTERLY_FIELD[1]}</th><th class="num">Tổng lương + thưởng</th></tr></thead>
-      <tbody>${records.map((record, index) => `<tr><th scope="row">Tháng ${index + 1}</th>${FIELDS.map(([field, label]) => `<td><label class="sr-only" for="income-${index}-${field}">Tháng ${index + 1} — ${label}</label><input class="income-input" id="income-${index}-${field}" type="number" min="0" step="100000" inputmode="numeric" placeholder="0" value="${val(record, field) || ''}" data-month="${index}" data-field="${field}" aria-label="Tháng ${index + 1} — ${label}"></td>`).join('')}<td><label class="sr-only" for="income-${index}-${QUARTERLY_FIELD[0]}">Tháng ${index + 1} — ${QUARTERLY_FIELD[1]}</label><input class="income-input" id="income-${index}-${QUARTERLY_FIELD[0]}" type="number" min="0" step="100000" inputmode="numeric" placeholder="0" value="${val(record, QUARTERLY_FIELD[0]) || ''}" data-month="${index}" data-field="${QUARTERLY_FIELD[0]}" aria-label="Tháng ${index + 1} — ${QUARTERLY_FIELD[1]}"></td><td class="num income-row-total" data-row-total="${index}">${money(rowTotal(record))}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Cả năm</td>${FIELDS.map(([field]) => `<td class="income-col-total" data-field-total="${field}">${money(totalFor(field))}</td>`).join('')}<td class="income-col-total" data-field-total="${QUARTERLY_FIELD[0]}">${money(totalFor(QUARTERLY_FIELD[0]))}</td><td class="num" id="income-grand-total">${money(annual)}</td></tr></tfoot></table></div>
-      <div class="income-actions"><span class="muted">Thay đổi sẽ được lưu khi bạn bấm nút.</span><button class="btn btn-primary" id="save-income">Lưu thu nhập năm</button></div>
+
+    <section class="glass-card table-shell">
+      <div style="padding:16px 18px 10px">
+        <header class="panel-heading" style="margin-bottom:0">
+          <div>
+            <h3>Thu nhập theo tháng</h3>
+            <p>Ghi tổng tiền giờ dạy dư của quý vào tháng cuối quý. Khoản này không cộng vào tổng lương, thưởng hay trung bình.</p>
+          </div>
+          <span class="badge slate">${icon('shield')}Dữ liệu riêng tư</span>
+        </header>
+      </div>
+      <div class="table-scroll" tabindex="0">
+        <table class="data-table income-table">
+          <thead><tr><th>Tháng</th><th>Tiền lương</th><th>Tiền thưởng</th><th>${QUARTERLY_FIELD[1]}</th><th class="num">Tổng lương + thưởng</th></tr></thead>
+          <tbody>${records.map((record, index) => `<tr>
+            <th scope="row">Tháng ${index + 1}</th>
+            ${FIELDS.map(([field, label]) => `<td><label class="visually-hidden" for="income-${index}-${field}">Tháng ${index + 1} — ${label}</label><input class="income-input" id="income-${index}-${field}" type="number" min="0" step="100000" inputmode="numeric" placeholder="0" value="${val(record, field) || ''}" data-month="${index}" data-field="${field}" aria-label="Tháng ${index + 1} — ${label}"></td>`).join('')}
+            <td><label class="visually-hidden" for="income-${index}-${QUARTERLY_FIELD[0]}">Tháng ${index + 1} — ${QUARTERLY_FIELD[1]}</label><input class="income-input" id="income-${index}-${QUARTERLY_FIELD[0]}" type="number" min="0" step="100000" inputmode="numeric" placeholder="0" value="${val(record, QUARTERLY_FIELD[0]) || ''}" data-month="${index}" data-field="${QUARTERLY_FIELD[0]}" aria-label="Tháng ${index + 1} — ${QUARTERLY_FIELD[1]}"></td>
+            <td class="num mono income-row-total" data-row-total="${index}">${money(rowTotal(record))}</td>
+          </tr>`).join('')}</tbody>
+          <tfoot><tr><td>Cả năm</td>${FIELDS.map(([field]) => `<td class="num mono income-col-total" data-field-total="${field}">${money(totalFor(field))}</td>`).join('')}<td class="num mono income-col-total" data-field-total="${QUARTERLY_FIELD[0]}">${money(totalFor(QUARTERLY_FIELD[0]))}</td><td class="num mono" id="income-grand-total">${money(annual)}</td></tr></tfoot>
+        </table>
+      </div>
+      <div class="income-actions">
+        <span class="muted small">Thay đổi sẽ được lưu khi bạn bấm nút.</span>
+        <button class="btn btn-primary" type="button" id="save-income">${icon('check')}Lưu thu nhập năm</button>
+      </div>
     </section>`;
 
   root.querySelector('#income-year').onchange = (event) => {

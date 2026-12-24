@@ -1,11 +1,14 @@
-// Trang Lịch: xem theo ngày / tuần / tháng — gồm lớp chính, Trial, dạy bù và lịch cá nhân.
+// Trang Lịch SoftUI: xem theo ngày / tuần / tháng — gồm lớp chính, Trial, dạy bù và lịch cá nhân.
 import { esc, todayISO, addDays, startOfWeek, parseISO, toISO, weekday, DOW_SHORT, DOW_FULL, fmtDate, fmtDM, fmtHours, monthOf } from '../util.js';
 import { isCounted, TYPE_LABEL, notCountedReason } from '../calc.js';
 import * as store from '../store.js';
-import { typeBadge, statusBadge, emptyState } from '../ui.js';
+import { typeBadge, statusBadge, emptyState, icon, headHTML } from '../ui.js';
 import { openEventForm } from '../forms.js';
 
 const cal = { mode: 'month', date: todayISO(), types: { main: true, trial: true, makeup: true, personal: true } };
+
+export const getMode = () => cal.mode;
+export const setMode = (mode) => { if (['day', 'week', 'month'].includes(mode)) cal.mode = mode; };
 
 const evTitle = (e) => (e.type === 'personal' ? e.className : `${e.classCode || e.className}${e.lessonNo ? ' · B' + e.lessonNo : ''}`);
 
@@ -27,9 +30,9 @@ function card(e) {
   return `<div class="ev-card ev-${e.type} ${e.status === 'cancelled' ? 'ev-cancelled' : ''}" data-id="${e.id}" tabindex="0">
     <div class="ev-time">${e.startTime} – ${e.endTime}</div>
     <div class="ev-title">${esc(evTitle(e))}</div>
-    <div class="ev-sub">${e.type === 'personal' ? '' : esc(e.course || e.student || '')}</div>
+    ${e.type === 'personal' ? '' : `<div class="ev-sub">${esc(e.course || e.student || '')}</div>`}
     <div class="ev-meta">${typeBadge(e.type)} ${statusBadge(e)}
-      ${e.type === 'personal' ? '' : `<span class="badge ${counted ? 'cw-yes' : 'cw-no'}" title="${esc(notCountedReason(e))}">${counted ? `Tính công · ${fmtHours(e.hours)}h` : 'Không tính công'}</span>`}</div>
+      ${e.type === 'personal' ? '' : `<span class="badge ${counted ? 'green' : 'slate'}" title="${esc(notCountedReason(e))}">${counted ? `Tính công · ${fmtHours(e.hours)}h` : 'Không tính công'}</span>`}</div>
   </div>`;
 }
 
@@ -40,7 +43,7 @@ function body(evs) {
 
   if (cal.mode === 'day') {
     const list = byDate.get(cal.date) || [];
-    return list.length ? `<div class="ev-list">${list.map(card).join('')}</div>` : emptyState('Không có lịch trong ngày này.');
+    return list.length ? `<div class="ev-list">${list.map(card).join('')}</div>` : emptyState('Không có lịch trong ngày này.', '', 'clock');
   }
   if (cal.mode === 'week') {
     const s = startOfWeek(cal.date);
@@ -52,7 +55,6 @@ function body(evs) {
         ${list.length ? list.map(card).join('') : '<div class="week-empty">—</div>'}</div>`;
     }).join('')}</div>`;
   }
-  // month
   const first = `${cal.date.slice(0, 7)}-01`;
   const gridStart = startOfWeek(first);
   const lastDay = addDays(first, new Date(+cal.date.slice(0, 4), +cal.date.slice(5, 7), 0).getDate() - 1);
@@ -74,23 +76,27 @@ function body(evs) {
 export function render(root, { refresh }) {
   const all = store.events().filter((e) => cal.types[e.type]);
   root.innerHTML = `
-    <div class="page-head">
-      <div><h1>Lịch</h1><p class="muted">Lớp chính · Trial · Dạy bù · Lịch cá nhân</p></div>
-      <div class="btn-row">
-        <button class="btn" data-add="trial">＋ Trial</button>
-        <button class="btn" data-add="makeup">＋ Dạy bù</button>
-        <button class="btn" data-add="personal">＋ Lịch cá nhân</button>
+    ${headHTML('Lịch giảng dạy', 'Lớp chính · Trial · Dạy bù · Lịch cá nhân', `
+      <button class="btn" type="button" data-add="trial">${icon('plus')}Trial</button>
+      <button class="btn" type="button" data-add="makeup">${icon('plus')}Dạy bù</button>
+      <button class="btn btn-primary" type="button" data-add="personal">${icon('plus')}Lịch cá nhân</button>
+    `)}
+
+    <div class="cal-toolbar">
+      <div class="row-actions">
+        <button class="icon-btn" type="button" data-step="-1" aria-label="Trước">${icon('left')}</button>
+        <button class="btn btn-sm" type="button" data-today>Hôm nay</button>
+        <button class="icon-btn" type="button" data-step="1" aria-label="Sau">${icon('right')}</button>
+      </div>
+      <h3 class="cal-label">${label()}</h3>
+      <div class="view-tabs" style="margin-bottom:0" role="group" aria-label="Chế độ xem lịch">
+        ${[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng']].map(([v, l]) => `<button class="view-tab" type="button" aria-pressed="${cal.mode === v}" data-mode="${v}">${l}</button>`).join('')}
       </div>
     </div>
-    <div class="toolbar cal-bar">
-      <div class="btn-row"><button class="icon-btn" data-step="-1" aria-label="Trước">‹</button>
-        <button class="btn btn-sm" data-today>Hôm nay</button>
-        <button class="icon-btn" data-step="1" aria-label="Sau">›</button></div>
-      <h2 class="cal-label">${label()}</h2>
-      <div class="seg seg-btn">${[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng']].map(([v, l]) => `<button class="${cal.mode === v ? 'on' : ''}" data-mode="${v}">${l}</button>`).join('')}</div>
-    </div>
-    <div class="legend">${Object.entries(TYPE_LABEL).map(([k, l]) => `<label class="legend-item"><input type="checkbox" data-type="${k}" ${cal.types[k] ? 'checked' : ''}><i class="dot dot-${k}"></i>${l}</label>`).join('')}</div>
-    <section class="card cal-body">${body(all)}</section>`;
+
+    <div class="cal-legend">${Object.entries(TYPE_LABEL).map(([k, l]) => `<label class="legend-pill"><input type="checkbox" data-type="${k}" ${cal.types[k] ? 'checked' : ''}><i class="dot dot-${k}"></i><span>${l}</span></label>`).join('')}</div>
+
+    <section class="glass-card cal-shell">${body(all)}</section>`;
 
   root.addEventListener('click', (e) => {
     const step = e.target.closest('[data-step]');

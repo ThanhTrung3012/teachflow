@@ -1,10 +1,11 @@
-// Trang Lương: tổng hợp theo tháng, thưởng / khấu trừ, thực nhận, và chốt lương.
+// Trang Lương SoftUI: tổng hợp theo tháng, thưởng / khấu trừ, thực nhận, và chốt lương.
 import { esc, money, fmtHours, fmtDate, fmtMonth, round2 } from '../util.js';
 import { netSalary, TYPE_LABEL } from '../calc.js';
 import * as store from '../store.js';
-import { typeBadge, toast, confirmDialog } from '../ui.js';
+import { typeBadge, toast, confirmDialog, icon, headHTML } from '../ui.js';
 
 const STATUS = { draft: 'Nháp', checked: 'Đã kiểm tra', locked: 'Đã chốt' };
+const STATUS_TONE = { draft: 'slate', checked: 'blue', locked: 'green' };
 const salaryValue = (n) => `<span class="salary-value">${money(n)}</span>`;
 
 export function render(root) {
@@ -15,7 +16,6 @@ export function render(root) {
   const locked = sal?.status === 'locked';
   const status = sal?.status || 'draft';
 
-  // Tháng đã chốt → hiển thị số liệu đã chốt (ổn định), không theo dữ liệu hiện tại
   const d = locked
     ? { classes: sal.totalClasses, sessions: sal.totalSessions, hours: sal.totalHours, main: sal.mainHours, trial: sal.trialHours, makeup: sal.makeupHours, amount: sal.totalSalary, lines: sal.lines || [] }
     : { classes: live.sum.classes, sessions: live.sum.sessions, hours: live.sum.hours, main: live.sum.byType.main.hours, trial: live.sum.byType.trial.hours, makeup: live.sum.byType.makeup.hours, amount: live.sum.amount, lines: live.lines };
@@ -24,7 +24,6 @@ export function render(root) {
   const drift = locked && (live.sum.amount !== sal.totalSalary || live.sum.hours !== sal.totalHours);
   const stale = locked ? [] : store.pastScheduled((e) => e.date.startsWith(ym));
 
-  // gom theo lớp để đối chiếu
   const byClass = new Map();
   for (const l of d.lines) {
     const k = `${l.type === 'trial' ? 'Trial' : l.classCode || l.className}|${l.type === 'makeup' ? 'makeup' : l.type === 'trial' ? 'trial' : 'main'}`;
@@ -35,63 +34,69 @@ export function render(root) {
   const classRows = [...byClass.values()].sort((a, b) => a.name.localeCompare(b.name));
 
   const years = [Number(yy) - 1, Number(yy), Number(yy) + 1];
+  const monthControls = `
+    <div class="select-field"><label for="sel-m">Tháng:</label><select id="sel-m" aria-label="Tháng">${Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${Number(mm) === i + 1 ? 'selected' : ''}>Tháng ${i + 1}</option>`).join('')}</select></div>
+    <div class="select-field"><label for="sel-y">Năm:</label><select id="sel-y" aria-label="Năm">${years.map((y) => `<option ${y === Number(yy) ? 'selected' : ''}>${y}</option>`).join('')}</select></div>`;
+
   root.innerHTML = `
-    <div class="page-head">
-      <div><h1>Lương tháng ${fmtMonth(ym)} <span class="badge ls-${status}">${locked ? '🔒 ' : ''}${STATUS[status]}</span></h1>
-        <p class="muted">Lương KPI: có giờ công nhận 11.000.000đ lương cứng cho tối đa 70 giờ; từ giờ thứ 71 cộng 180.000đ/giờ.</p></div>
-      <div class="btn-row">
-        <select id="sel-m" aria-label="Tháng">${Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${Number(mm) === i + 1 ? 'selected' : ''}>Tháng ${i + 1}</option>`).join('')}</select>
-        <select id="sel-y" aria-label="Năm">${years.map((y) => `<option ${y === Number(yy) ? 'selected' : ''}>${y}</option>`).join('')}</select>
+    ${headHTML(
+      `Lương tháng ${fmtMonth(ym)}`,
+      'Lương KPI: có giờ công nhận 11.000.000đ lương cứng cho tối đa 70 giờ; từ giờ thứ 71 cộng 180.000đ/giờ.',
+      `<span class="badge ${STATUS_TONE[status] || 'slate'}"><i class="status-dot" aria-hidden="true"></i>${locked ? 'Đã chốt' : STATUS[status]}</span>${monthControls}`,
+    )}
+
+    ${locked ? `<div class="tf-alert tf-alert-info">🔒 Tháng này đã chốt${sal.lockedAt ? ' lúc ' + new Date(sal.lockedAt).toLocaleString('vi-VN') : ''}. Số liệu bên dưới là bản đã chốt và sẽ không tự thay đổi. Muốn sửa buổi dạy hoặc lương, hãy bấm "Mở khóa".</div>` : ''}
+    ${drift ? `<div class="tf-alert tf-alert-warn">⚠️ Dữ liệu buổi dạy hiện tại (${fmtHours(live.sum.hours)} giờ · ${money(live.sum.amount)}) khác bản đã chốt. Bản đã chốt vẫn được giữ nguyên.</div>` : ''}
+    ${stale.length ? `<div class="tf-alert tf-alert-warn">
+      <div class="tf-alert-head">
+        <b>⏰ Cần xác nhận ${stale.length} buổi đã qua giờ</b>
+        <div class="row-actions">
+          <button class="btn btn-sm btn-primary" type="button" id="mark-done">${icon('check')}Đánh dấu tất cả đã dạy</button>
+          <a class="btn btn-sm" href="#/results">Xem bảng kết quả</a>
+        </div>
       </div>
+      <ul class="stale-list">${stale.map((e) => `<li><span><b>${esc(e.classCode || e.className || 'Lớp chưa đặt tên')}</b> · ${fmtDate(e.date)} · ${e.startTime}–${e.endTime}</span><button class="btn btn-sm" type="button" data-mark-session="${e.id}">${icon('check')}Đã dạy</button></li>`).join('')}</ul>
+    </div>` : ''}
+
+    <div class="metric-grid">
+      <article class="glass-card metric"><div class="metric-label">Tổng lớp<span class="metric-icon">${icon('box')}</span></div><strong>${d.classes}</strong><small>Lớp có giờ tính công</small></article>
+      <article class="glass-card metric"><div class="metric-label">Tổng buổi<span class="metric-icon">${icon('list')}</span></div><strong>${d.sessions}</strong><small>Buổi tính công</small></article>
+      <article class="glass-card metric"><div class="metric-label">Tổng giờ công<span class="metric-icon">${icon('clock')}</span></div><strong>${fmtHours(d.hours)} giờ</strong><small>Chính ${fmtHours(d.main)}h · Trial ${fmtHours(d.trial)}h · Bù ${fmtHours(d.makeup)}h</small></article>
     </div>
 
-    ${locked ? `<div class="alert alert-info">🔒 Tháng này đã chốt${sal.lockedAt ? ' lúc ' + new Date(sal.lockedAt).toLocaleString('vi-VN') : ''}. Số liệu bên dưới là bản đã chốt và sẽ không tự thay đổi. Muốn sửa buổi dạy hoặc lương, hãy bấm "Mở khóa".</div>` : ''}
-    ${drift ? `<div class="alert alert-warn">⚠️ Dữ liệu buổi dạy hiện tại (${fmtHours(live.sum.hours)} giờ · ${money(live.sum.amount)}) khác bản đã chốt. Bản đã chốt vẫn được giữ nguyên.</div>` : ''}
-    ${stale.length ? `<div class="alert alert-warn"><b>⏰ Cần xác nhận ${stale.length} buổi đã qua giờ:</b><ul class="stale-list">${stale.map((e) => `<li><span><b>${esc(e.classCode || e.className || 'Lớp chưa đặt tên')}</b> · ${fmtDate(e.date)} · ${e.startTime}–${e.endTime}</span><button class="btn btn-sm" data-mark-session="${e.id}">✓ Đã dạy</button></li>`).join('')}</ul><button class="btn btn-sm" id="mark-done">Đánh dấu tất cả đã dạy</button> <a class="link" href="#/results">Xem bảng kết quả</a></div>` : ''}
-
-    <div class="stat-grid stat-grid-sm">
-      <div class="stat"><span>Tổng lớp</span><b>${d.classes}</b></div>
-      <div class="stat"><span>Tổng buổi</span><b>${d.sessions}</b></div>
-      <div class="stat"><span>Tổng giờ công</span><b>${fmtHours(d.hours)}<small> giờ</small></b></div>
-      <div class="stat"><span>Giờ lớp chính</span><b>${fmtHours(d.main)}</b></div>
-      <div class="stat"><span>Giờ Trial</span><b>${fmtHours(d.trial)}</b></div>
-      <div class="stat"><span>Giờ dạy bù</span><b>${fmtHours(d.makeup)}</b></div>
-    </div>
-
-    <div class="grid-2">
-      <section class="card">
-        <h2>Bảng lương</h2>
+    <div class="workspace-split split-salary">
+      <section class="glass-card workspace-card">
+        <header class="panel-heading"><div><h3>Bảng lương</h3><p>Thực nhận = Tổng tiền công + Thưởng − Khấu trừ</p></div><span class="metric-icon">${icon('wallet')}</span></header>
         <div class="pay-row"><span>Lương KPI</span><b>${salaryValue(d.amount)}</b></div>
-        <label class="pay-row"><span>＋ Thưởng</span><input type="number" id="bonus" min="0" step="1000" value="${bonus}" ${locked ? 'disabled' : ''}></label>
-        <label class="pay-row"><span>－ Khấu trừ</span><input type="number" id="deduction" min="0" step="1000" value="${deduction}" ${locked ? 'disabled' : ''}></label>
+        <label class="pay-row"><span>＋ Thưởng (đ)</span><input type="number" id="bonus" min="0" step="1000" value="${bonus}" ${locked ? 'disabled' : ''}></label>
+        <label class="pay-row"><span>－ Khấu trừ (đ)</span><input type="number" id="deduction" min="0" step="1000" value="${deduction}" ${locked ? 'disabled' : ''}></label>
         <div class="pay-row pay-total"><span>Thực nhận</span><b id="net" class="salary-value">${money(netSalary(d.amount, bonus, deduction))}</b></div>
-        <p class="hint">Thực nhận = Tổng tiền công + Thưởng − Khấu trừ</p>
-        <div class="btn-row wrap">
+        <div class="row-actions" style="flex-wrap:wrap;margin-top:14px">
           ${locked
-            ? '<button class="btn btn-warn" id="unlock">🔓 Mở khóa để chỉnh sửa</button>'
-            : `<button class="btn" id="save-draft">Lưu nháp</button>
-               <button class="btn" id="save-checked">✔ Đã kiểm tra</button>
-               <button class="btn btn-primary" id="lock">🔒 Chốt lương</button>`}
+            ? `<button class="btn" type="button" id="unlock">${icon('refresh')}Mở khóa để chỉnh sửa</button>`
+            : `<button class="btn" type="button" id="save-draft">Lưu nháp</button>
+               <button class="btn" type="button" id="save-checked">${icon('check')}Đã kiểm tra</button>
+               <button class="btn btn-primary" type="button" id="lock">${icon('shield')}Chốt lương</button>`}
         </div>
       </section>
 
-      <section class="card">
-        <h2>Đối chiếu theo lớp</h2>
-        ${classRows.length ? `<div class="table-wrap"><table class="tbl">
+      <section class="glass-card table-shell">
+        <div style="padding:16px 18px 10px"><header class="panel-heading" style="margin-bottom:0"><div><h3>Đối chiếu theo lớp</h3><p>Tổng hợp theo lớp trong tháng ${esc(fmtMonth(ym))}</p></div></header></div>
+        ${classRows.length ? `<div class="table-scroll" tabindex="0"><table class="data-table salary-compare-table">
           <thead><tr><th>Lớp</th><th>Loại</th><th class="num">Buổi</th><th class="num">Giờ</th><th class="num">Tiền</th></tr></thead>
-          <tbody>${classRows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${typeBadge(r.type)}</td><td class="num">${r.sessions}</td><td class="num">${fmtHours(r.hours)}</td><td class="num">${money(r.amount)}</td></tr>`).join('')}</tbody>
-          <tfoot><tr><td colspan="2">Tổng</td><td class="num">${d.sessions}</td><td class="num">${fmtHours(round2(classRows.reduce((s, r) => s + r.hours, 0)))}</td><td class="num"><b>${money(classRows.reduce((s, r) => s + r.amount, 0))}</b></td></tr></tfoot>
-        </table></div>` : '<p class="muted">Chưa có buổi nào được tính công trong tháng này.</p>'}
+          <tbody>${classRows.map((r) => `<tr><td><strong>${esc(r.name)}</strong></td><td>${typeBadge(r.type)}</td><td class="num mono">${r.sessions}</td><td class="num mono">${fmtHours(r.hours)}</td><td class="num mono salary-blur">${money(r.amount)}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><td colspan="2">Tổng</td><td class="num mono">${d.sessions}</td><td class="num mono">${fmtHours(round2(classRows.reduce((s, r) => s + r.hours, 0)))}</td><td class="num mono salary-blur"><b>${money(classRows.reduce((s, r) => s + r.amount, 0))}</b></td></tr></tfoot>
+        </table></div>` : `<div style="padding:18px;color:var(--muted)">Chưa có buổi nào được tính công trong tháng này.</div>`}
       </section>
     </div>
 
-    <section class="card">
-      <details>
+    <section class="glass-card workspace-card">
+      <details class="tf-details">
         <summary><b>Chi tiết ${d.lines.length} buổi được tính công</b> — đơn giá từng buổi chỉ để đối chiếu, tổng lương tính theo KPI tháng</summary>
-        <div class="table-wrap table-tall"><table class="tbl">
+        <div class="table-scroll" style="max-height:56vh" tabindex="0"><table class="data-table" style="min-width:680px">
           <thead><tr><th>Ngày</th><th>Loại</th><th>Lớp</th><th>Giờ</th><th class="num">Số giờ</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
-          <tbody>${d.lines.map((l) => `<tr><td>${fmtDate(l.date)}</td><td>${esc(TYPE_LABEL[l.type])}</td><td>${esc(l.classCode || l.className)}</td><td>${l.startTime}–${l.endTime}</td><td class="num">${fmtHours(l.hours)}</td><td class="num">${money(l.rate)}</td><td class="num">${money(l.amount)}</td></tr>`).join('')}</tbody>
-          <tfoot><tr><td colspan="4">Tổng</td><td class="num">${fmtHours(d.hours)}</td><td></td><td class="num"><b>${money(d.lines.reduce((s, l) => s + l.amount, 0))}</b></td></tr></tfoot>
+          <tbody>${d.lines.map((l) => `<tr><td class="nowrap">${fmtDate(l.date)}</td><td>${esc(TYPE_LABEL[l.type])}</td><td>${esc(l.classCode || l.className)}</td><td class="nowrap mono">${l.startTime}–${l.endTime}</td><td class="num mono">${fmtHours(l.hours)}</td><td class="num mono salary-blur">${money(l.rate)}</td><td class="num mono salary-blur">${money(l.amount)}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><td colspan="4">Tổng</td><td class="num mono">${fmtHours(d.hours)}</td><td></td><td class="num mono salary-blur"><b>${money(d.lines.reduce((s, l) => s + l.amount, 0))}</b></td></tr></tfoot>
         </table></div>
       </details>
     </section>`;
