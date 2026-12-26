@@ -30,7 +30,7 @@ async function hash(text) {
     return btoa(unescape(encodeURIComponent(text)));
   }
 }
-const userOf = (acc) => (acc ? { uid: acc.uid, email: acc.email, displayName: acc.displayName || '' } : null);
+const userOf = (acc) => (acc ? { uid: acc.uid, email: acc.email, displayName: acc.displayName || '', photoURL: acc.photoURL || '' } : null);
 const emit = (u) => listeners.forEach((cb) => cb(u));
 const bucket = (db, uid) => (db.data[uid] ||= { user: null, classes: {}, sessions: {}, personal_schedules: {}, salary_months: {} });
 

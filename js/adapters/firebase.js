@@ -13,7 +13,7 @@ import { firebaseConfig } from '../config.js';
 let app, auth, db;
 const COLS = ['classes', 'sessions', 'personal_schedules', 'salary_months'];
 
-const toUser = (u) => (u ? { uid: u.uid, email: u.email, displayName: u.displayName || '' } : null);
+const toUser = (u) => (u ? { uid: u.uid, email: u.email, displayName: u.displayName || '', photoURL: u.photoURL || '' } : null);
 
 export default {
   mode: 'firebase',

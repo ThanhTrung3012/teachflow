@@ -25,14 +25,14 @@ export function render(root, { params = [], onSignOut }) {
         <section class="form-sheet">
           <header class="form-section-head">
             <span class="form-section-icon">${icon('user')}</span>
-            <div><h3>Thông tin giáo viên &amp; Đơn giá gợi ý</h3><p>Đơn giá gợi ý chỉ điền sẵn vào form; mỗi buổi giữ đơn giá riêng.</p></div>
+            <div><h3>Thông tin giáo viên &amp; Đơn giá theo loại ca</h3><p>Khi đổi đơn giá ở đây, các buổi thuộc tháng chưa chốt lương sẽ tự động cập nhật thành tiền.</p></div>
           </header>
           <form id="set-form">
             <div class="form-grid">
               <div class="form-field full"><label for="set-teacher-name">Tên giáo viên (hiển thị là "GV chính / GV dạy")</label><div class="control-wrap"><input id="set-teacher-name" name="teacherName" value="${esc(s.teacherName)}" required></div></div>
-              <div class="form-field"><label for="set-default-rate">Đơn giá lớp mới (đ/giờ)</label><div class="control-wrap"><input id="set-default-rate" type="number" name="defaultRate" min="0" step="1000" value="${s.defaultRate}"></div></div>
-              <div class="form-field"><label for="set-trial-rate">Đơn giá Trial (đ/giờ)</label><div class="control-wrap"><input id="set-trial-rate" type="number" name="trialRate" min="0" step="1000" value="${s.trialRate}"></div></div>
-              <div class="form-field full"><label for="set-makeup-rate">Đơn giá Dạy bù (đ/giờ)</label><div class="control-wrap"><input id="set-makeup-rate" type="number" name="makeupRate" min="0" step="1000" value="${s.makeupRate}"></div></div>
+              <div class="form-field"><label for="set-default-rate">Đơn giá lớp chính (đ/giờ)</label><div class="control-wrap"><input id="set-default-rate" type="number" name="defaultRate" min="0" step="1000" value="${s.defaultRate}"></div></div>
+              <div class="form-field"><label for="set-trial-rate">Đơn giá ca Trial (đ/giờ)</label><div class="control-wrap"><input id="set-trial-rate" type="number" name="trialRate" min="0" step="1000" value="${s.trialRate}"></div></div>
+              <div class="form-field full"><label for="set-makeup-rate">Đơn giá ca Dạy bù (đ/giờ)</label><div class="control-wrap"><input id="set-makeup-rate" type="number" name="makeupRate" min="0" step="1000" value="${s.makeupRate}"></div></div>
             </div>
             <div class="form-actions"><button class="btn btn-primary" type="submit">${icon('check')}Lưu cài đặt</button></div>
           </form>
@@ -103,13 +103,19 @@ export function render(root, { params = [], onSignOut }) {
     e.preventDefault();
     const fd = new FormData(e.target);
     try {
-      await store.saveSettings({
+      const res = await store.saveSettings({
         teacherName: fd.get('teacherName').trim() || s.teacherName,
         defaultRate: Number(fd.get('defaultRate')) || 0,
         trialRate: Number(fd.get('trialRate')) || 0,
         makeupRate: Number(fd.get('makeupRate')) || 0,
       });
-      toast('Đã lưu cài đặt.');
+      if (res?.updatedSessions) {
+        toast(`Đã lưu cài đặt và cập nhật thành tiền cho ${res.updatedSessions} buổi học${res.lockedSkipped ? ` (giữ nguyên ${res.lockedSkipped} buổi đã chốt lương)` : ''}.`);
+      } else if (res?.lockedSkipped) {
+        toast(`Đã lưu cài đặt (giữ nguyên ${res.lockedSkipped} buổi thuộc tháng đã chốt lương).`);
+      } else {
+        toast('Đã lưu cài đặt.');
+      }
     } catch (ex) { toast(store.friendlyError(ex), 'err'); }
   });
 

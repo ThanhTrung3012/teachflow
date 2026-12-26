@@ -422,6 +422,7 @@
 
   function setPageHeading(title, imageSource) {
     const shortTitle = {
+      'Bảng kết quả': 'Kết quả',
       'Tất cả lớp học': 'Lớp học',
       'Tài khoản & Sao lưu': 'Sao lưu & PWA',
       'Cài đặt chung': 'Cài đặt',

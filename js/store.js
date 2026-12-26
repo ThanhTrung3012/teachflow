@@ -79,22 +79,86 @@ export async function loadUserData(user) {
   const fallbackName = user.displayName || (user.email || '').split('@')[0];
   let profile = data.user;
   if (!profile) {
-    profile = { uid: user.uid, email: user.email, displayName: fallbackName, createdAt: new Date().toISOString(), settings: { ...DEFAULT_SETTINGS } };
+    profile = {
+      uid: user.uid,
+      email: user.email,
+      displayName: fallbackName,
+      photoURL: user.photoURL || '',
+      createdAt: new Date().toISOString(),
+      settings: { ...DEFAULT_SETTINGS },
+    };
     await backend.saveUser(user.uid, profile);
+  } else if (user.photoURL && profile.photoURL !== user.photoURL) {
+    profile = { ...profile, photoURL: user.photoURL };
+    await backend.saveUser(user.uid, { photoURL: user.photoURL });
   }
-  state.settings = { ...DEFAULT_SETTINGS, ...(profile.settings || {}), teacherName: profile.displayName || fallbackName };
+  state.settings = {
+    ...DEFAULT_SETTINGS,
+    ...(profile.settings || {}),
+    teacherName: profile.displayName || fallbackName,
+    photoURL: user.photoURL || profile.photoURL || '',
+  };
   emit();
 }
 
 export async function saveSettings(patch) {
-  const { teacherName, ...rest } = patch;
+  const { teacherName, photoURL: _ignoredPhoto, ...rest } = patch;
+  const oldDefault = Number(state.settings.defaultRate) || 0;
+  const oldTrial = Number(state.settings.trialRate) || 0;
+  const oldMakeup = Number(state.settings.makeupRate) || 0;
+
   const settings = { ...state.settings, ...rest };
   delete settings.teacherName;
+  delete settings.photoURL;
   const data = { settings };
   if (teacherName !== undefined) data.displayName = teacherName.trim();
   await backend.saveUser(state.user.uid, data);
-  state.settings = { ...state.settings, ...rest, teacherName: data.displayName ?? state.settings.teacherName };
-  emit();
+  state.settings = {
+    ...state.settings,
+    ...rest,
+    teacherName: data.displayName ?? state.settings.teacherName,
+  };
+
+  const newDefault = Number(state.settings.defaultRate) || 0;
+  const newTrial = Number(state.settings.trialRate) || 0;
+  const newMakeup = Number(state.settings.makeupRate) || 0;
+  const defaultChanged = rest.defaultRate !== undefined && newDefault !== oldDefault;
+  const trialChanged = rest.trialRate !== undefined && newTrial !== oldTrial;
+  const makeupChanged = rest.makeupRate !== undefined && newMakeup !== oldMakeup;
+
+  const ops = [];
+  let updatedSessions = 0;
+  let lockedSkipped = 0;
+
+  if (defaultChanged) {
+    for (const c of state.classes.values()) {
+      if (Number(c.hourlyRate) !== newDefault) {
+        ops.push({ type: 'set', col: 'classes', id: c.id, data: { ...c, hourlyRate: newDefault } });
+      }
+    }
+  }
+
+  if (defaultChanged || trialChanged || makeupChanged) {
+    for (const s of state.sessions.values()) {
+      let targetRate = null;
+      if (s.type === 'main' && defaultChanged) targetRate = newDefault;
+      else if (s.type === 'trial' && trialChanged) targetRate = newTrial;
+      else if (s.type === 'makeup' && makeupChanged) targetRate = newMakeup;
+      if (targetRate === null || Number(s.hourlyRate) === targetRate) continue;
+
+      if (isMonthLocked(monthOf(s.date))) {
+        lockedSkipped++;
+        continue;
+      }
+      ops.push({ type: 'set', col: 'sessions', id: s.id, data: finalizeSession({ ...s, hourlyRate: targetRate }) });
+      updatedSessions++;
+    }
+  }
+
+  if (ops.length) await commit(ops);
+  else emit();
+
+  return { updatedSessions, lockedSkipped };
 }
 
 export function setMonth(ym) {
@@ -104,6 +168,7 @@ export function setMonth(ym) {
 
 // ================= Đọc dữ liệu =================
 export const teacherName = () => state.settings.teacherName || (state.user?.email || '').split('@')[0] || 'Tôi';
+export const teacherAvatar = () => state.settings.photoURL || state.user?.photoURL || '';
 export const classesList = () => [...state.classes.values()].sort((a, b) => a.classCode.localeCompare(b.classCode));
 export const getClass = (id) => state.classes.get(id);
 export const sessionsList = () => [...state.sessions.values()];
@@ -228,16 +293,47 @@ export async function saveClass(form, id) {
     throw new Error('Khoảng ngày và các thứ học đã chọn không tạo ra buổi nào.');
   }
   const before = classMain(cls.id);
+  const beforeMap = new Map(before.map((s) => [s.id, s]));
   const plan = planRegenerate(cls, before, teacher);
-  const after = plan.sessions.map((s) => ({ ...s, classCode: cls.classCode, className: cls.className, course: cls.course, student: cls.students || '' }));
+  const rateChanged = Number(old.hourlyRate || 0) !== cls.hourlyRate;
+  let lockedSkipped = 0;
+
+  const after = plan.sessions.map((s) => {
+    const prev = beforeMap.get(s.id);
+    const next = {
+      ...s,
+      classCode: cls.classCode,
+      className: cls.className,
+      course: cls.course,
+      student: cls.students || '',
+    };
+    if (rateChanged) {
+      if (isMonthLocked(monthOf(s.date))) {
+        if (prev) next.hourlyRate = prev.hourlyRate;
+        lockedSkipped++;
+      } else {
+        next.hourlyRate = cls.hourlyRate;
+      }
+    }
+    return next;
+  });
   cls.endDate = plan.endDate;
   await commitClassPlan(cls, before, after, plan.endDate, true);
-  // đồng bộ tên lớp cho dạy bù / trial gắn với lớp này (chỉ thông tin hiển thị)
+
+  // Đồng bộ thông tin lớp (và đơn giá nếu thay đổi, ở các tháng chưa chốt lương) cho buổi dạy bù / trial gắn với lớp này
   const linked = sessionsList().filter((s) => s.classId === cls.id && s.type !== 'main');
   if (linked.length) {
-    await commit(linked.map((s) => ({ type: 'set', col: 'sessions', id: s.id, data: { ...s, classCode: cls.classCode, className: cls.className, course: cls.course } })));
+    const linkedOps = linked.map((s) => {
+      const next = { ...s, classCode: cls.classCode, className: cls.className, course: cls.course };
+      if (rateChanged) {
+        if (isMonthLocked(monthOf(s.date))) lockedSkipped++;
+        else next.hourlyRate = cls.hourlyRate;
+      }
+      return { type: 'set', col: 'sessions', id: s.id, data: finalizeSession(next) };
+    });
+    await commit(linkedOps);
   }
-  return { id: cls.id, created: 0, regenerated: true };
+  return { id: cls.id, created: 0, regenerated: true, lockedSkipped };
 }
 
 export async function deleteClass(id) {

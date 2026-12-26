@@ -45,7 +45,7 @@ export function openClassForm(cls = null, onDone) {
       ${field('Ghi chú', `<textarea name="note" rows="2">${esc(c.note || '')}</textarea>`, 'full')}
     </div>
     <div class="info-callout" id="class-preview" style="margin-top:14px"></div>
-    ${isEdit ? `<p class="form-hint">Khi sửa lịch học / giờ / đơn giá: các buổi <b>"Dự kiến"</b> chưa chỉnh tay sẽ được cập nhật. Buổi <b>đã dạy</b>, buổi <b>nghỉ</b> và buổi bạn đã chỉnh tay được giữ nguyên.</p>` : ''}
+    ${isEdit ? `<p class="form-hint">Khi sửa lịch học / giờ / đơn giá: các buổi <b>"Dự kiến"</b> chưa chỉnh tay sẽ được cập nhật lịch. Nếu thay đổi <b>đơn giá</b>, toàn bộ buổi thuộc tháng chưa chốt lương của lớp này (kể cả buổi đã dạy và dạy bù gắn lớp) sẽ tự động cập nhật thành tiền theo đơn giá mới.</p>` : ''}
   </form>`;
 
   const m = openModal({
@@ -102,7 +102,11 @@ export function openClassForm(cls = null, onDone) {
     btn.disabled = true;
     try {
       const r = await store.saveClass(v, cls?.id);
-      toast(isEdit ? (r.regenerated ? 'Đã lưu lớp và cập nhật lịch các buổi chưa dạy.' : 'Đã lưu lớp.') : `Đã tạo lớp ${v.classCode} và ${r.created} buổi học.`);
+      toast(isEdit
+        ? (r.regenerated
+          ? `Đã lưu lớp và cập nhật lịch / thành tiền các buổi chưa chốt lương.${r.lockedSkipped ? ` (Giữ nguyên ${r.lockedSkipped} buổi thuộc tháng đã chốt.)` : ''}`
+          : 'Đã lưu lớp.')
+        : `Đã tạo lớp ${v.classCode} và ${r.created} buổi học.`);
       m.close();
       onDone?.(r);
     } catch (ex) {
@@ -259,7 +263,7 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
     if (['startTime', 'endTime'].includes(e.target.name) && !hoursManual && form.hours) {
       form.hours.value = hoursBetween(form.startTime.value, form.endTime.value) || '';
     }
-    if (e.target.name === 'classId' && t === 'makeup' && !isEdit) {
+    if (e.target.name === 'classId' && t === 'makeup') {
       const c = store.getClass(e.target.value);
       if (c) form.hourlyRate.value = c.hourlyRate;
     }

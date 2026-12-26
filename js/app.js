@@ -48,11 +48,34 @@ export function isSalaryHidden() {
 function syncAccountChrome() {
   if (!store.state.user) return;
   const name = store.teacherName();
+  const avatarUrl = store.teacherAvatar();
+  const initial = (name[0] || '?').toUpperCase();
   const nameEl = document.getElementById('account-name');
   const avatarEl = document.getElementById('account-avatar');
   const toggleEl = document.getElementById('account-toggle');
   if (nameEl) nameEl.textContent = name;
-  if (avatarEl) avatarEl.textContent = (name[0] || '?').toUpperCase();
+  if (avatarEl) {
+    if (avatarUrl) {
+      if (avatarEl.dataset.avatarUrl !== avatarUrl) {
+        avatarEl.dataset.avatarUrl = avatarUrl;
+        avatarEl.classList.add('has-portrait');
+        const img = document.createElement('img');
+        img.src = avatarUrl;
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        img.addEventListener('error', () => {
+          avatarEl.classList.remove('has-portrait');
+          avatarEl.textContent = initial;
+        }, { once: true });
+        avatarEl.replaceChildren(img);
+      }
+    } else {
+      delete avatarEl.dataset.avatarUrl;
+      avatarEl.classList.remove('has-portrait');
+      avatarEl.textContent = initial;
+    }
+  }
   if (toggleEl) toggleEl.setAttribute('aria-label', `Tài khoản ${name}`);
 }
 
