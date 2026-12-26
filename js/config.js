@@ -26,6 +26,6 @@ export function isFirebaseConfigured() {
 
 export const DEFAULT_SETTINGS = {
   defaultRate: 180000, // đơn giá gợi ý khi tạo lớp
-  trialRate: 40000, // đơn giá gợi ý cho ca Trial
+  trialRate: 30000, // đơn giá gợi ý cho ca Trial (30k / học sinh)
   makeupRate: 180000, // đơn giá gợi ý cho buổi dạy bù
 };

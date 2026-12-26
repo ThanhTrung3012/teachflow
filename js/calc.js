@@ -84,8 +84,6 @@ export function summarize(events) {
     }
   }
   for (const k of Object.keys(byType)) byType[k].hours = round2(byType[k].hours);
-  // Tiền tổng theo KPI tháng; amount theo từng buổi/loại vẫn dùng để đối chiếu đơn giá.
-  amount = kpiSalary(hours);
   return {
     sessions,
     classes: classKeys.size,

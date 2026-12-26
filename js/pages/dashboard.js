@@ -5,19 +5,6 @@ import * as store from '../store.js';
 import { monthPickerHTML, bindMonthPicker, monthTitle, typeBadge, emptyState, toast, icon, headHTML } from '../ui.js';
 import { openEventForm } from '../forms.js';
 
-const FIXED_MONTHLY_SALARY = 11_000_000;
-const OVERTIME_RATE = 180_000;
-
-function quarterPay(ym) {
-  const [year, month] = ym.split('-').map(Number);
-  const quarterStart = Math.floor((month - 1) / 3) * 3 + 1;
-  const quarterEnd = quarterStart + 2;
-  const monthOvertime = (m) => Math.max(0, store.monthSummary(`${year}-${String(m).padStart(2, '0')}`).hours - 70) * OVERTIME_RATE;
-  const accrued = Array.from({ length: month - quarterStart + 1 }, (_, i) => monthOvertime(quarterStart + i))
-    .reduce((total, amount) => total + amount, 0);
-  return { accrued, payout: month === quarterEnd ? accrued : 0 };
-}
-
 function fitOverviewAmount(dial) {
   const amount = dial?.querySelector('strong');
   if (!dial || !amount) return;
@@ -111,8 +98,8 @@ export function render(root) {
   const activeClasses = store.classesList().filter((c) => c.status === 'active').length;
   const sal = store.salaryOf(ym);
   const locked = sal?.status === 'locked';
-  const { accrued: quarterOvertime, payout: overtimePayout } = quarterPay(ym);
-  const net = netSalary(FIXED_MONTHLY_SALARY + overtimePayout, sal?.bonus, sal?.deduction);
+  const basePay = locked ? sal.totalSalary : sum.amount;
+  const net = locked ? sal.finalSalary : netSalary(basePay, sal?.bonus, sal?.deduction);
   const stale = store.pastScheduled((e) => e.date.startsWith(ym));
 
   const t = todayISO(), n = nowHM();
@@ -161,11 +148,11 @@ export function render(root) {
     <section class="overview-kpis" aria-label="Chỉ số lương và giờ công">
       <div class="overview-total">
         <div class="overview-dial" id="overview-dial">
-          <span>Lương thực nhận</span>
+          <span>Lương tháng (thực nhận)</span>
           <strong class="salary-value">${money(net)}</strong>
         </div>
         <p class="overview-comparison salary-blur">
-          Lương cứng ${money(FIXED_MONTHLY_SALARY)}${overtimePayout ? ` · lương dư quý ${money(overtimePayout)}` : ''}${sal ? ` · thưởng ${money(sal.bonus)} · khấu trừ ${money(sal.deduction)}` : ''}
+          Tiền công ${money(basePay)}${sal ? ` · thưởng ${money(sal.bonus)} · khấu trừ ${money(sal.deduction)}` : ''}
         </p>
       </div>
       <dl class="overview-stats">
@@ -174,12 +161,12 @@ export function render(root) {
           <dd><strong>${fmtHours(sum.hours)} giờ</strong><small>${fmtHours(sum.doneHours)} giờ đã dạy trong tháng ${esc(fmtMonth(ym))}</small></dd>
         </div>
         <div class="overview-stat">
-          <dt><span class="metric-icon">${icon('wallet')}</span>Tiền công${locked ? '' : ' dự kiến'}</dt>
-          <dd><strong class="salary-value">${money(locked ? sal.totalSalary : sum.amount)}</strong><small>11tr cho tối đa 70h · từ giờ 71 cộng 180k/h</small></dd>
+          <dt><span class="metric-icon">${icon('wallet')}</span>Tiền công${locked ? ' (đã chốt)' : ' dự kiến'}</dt>
+          <dd><strong class="salary-value">${money(basePay)}</strong><small>Đã dạy ${money(sum.doneAmount)} · Dự kiến ${money(sum.plannedAmount)}</small></dd>
         </div>
         <div class="overview-stat">
-          <dt><span class="metric-icon">${icon('chart')}</span>Lương dư tích lũy quý</dt>
-          <dd><strong class="salary-value">${money(quarterOvertime)}</strong><small>${overtimePayout ? 'Đã cộng dồn chi trả tháng cuối quý' : 'Phần vượt 70 giờ/tháng · 180.000đ/giờ'}</small></dd>
+          <dt><span class="metric-icon">${icon('check')}</span>Đã dạy / Dự kiến</dt>
+          <dd><strong>${fmtHours(sum.doneHours)}h / ${fmtHours(sum.plannedHours)}h</strong><small>Tính theo đơn giá từng buổi</small></dd>
         </div>
       </dl>
     </section>

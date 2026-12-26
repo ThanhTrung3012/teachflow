@@ -132,7 +132,7 @@ export async function saveSettings(patch) {
 
   if (defaultChanged) {
     for (const c of state.classes.values()) {
-      if (Number(c.hourlyRate) !== newDefault) {
+      if (Number(c.hourlyRate) === oldDefault && Number(c.hourlyRate) !== newDefault) {
         ops.push({ type: 'set', col: 'classes', id: c.id, data: { ...c, hourlyRate: newDefault } });
       }
     }
@@ -141,9 +141,9 @@ export async function saveSettings(patch) {
   if (defaultChanged || trialChanged || makeupChanged) {
     for (const s of state.sessions.values()) {
       let targetRate = null;
-      if (s.type === 'main' && defaultChanged) targetRate = newDefault;
-      else if (s.type === 'trial' && trialChanged) targetRate = newTrial;
-      else if (s.type === 'makeup' && makeupChanged) targetRate = newMakeup;
+      if (s.type === 'main' && defaultChanged && Number(s.hourlyRate) === oldDefault) targetRate = newDefault;
+      else if (s.type === 'trial' && trialChanged && Number(s.hourlyRate) === oldTrial) targetRate = newTrial;
+      else if (s.type === 'makeup' && makeupChanged && Number(s.hourlyRate) === oldMakeup) targetRate = newMakeup;
       if (targetRate === null || Number(s.hourlyRate) === targetRate) continue;
 
       if (isMonthLocked(monthOf(s.date))) {

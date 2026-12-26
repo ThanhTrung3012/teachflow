@@ -41,7 +41,7 @@ export function render(root) {
   root.innerHTML = `
     ${headHTML(
       `Lương tháng ${fmtMonth(ym)}`,
-      'Lương KPI: có giờ công nhận 11.000.000đ lương cứng cho tối đa 70 giờ; từ giờ thứ 71 cộng 180.000đ/giờ.',
+      'Tính theo từng buổi: số giờ × đơn giá của chính buổi đó, chỉ cộng các buổi có tính công.',
       `<span class="badge ${STATUS_TONE[status] || 'slate'}"><i class="status-dot" aria-hidden="true"></i>${locked ? 'Đã chốt' : STATUS[status]}</span>${monthControls}`,
     )}
 
@@ -67,7 +67,7 @@ export function render(root) {
     <div class="workspace-split split-salary">
       <section class="glass-card workspace-card">
         <header class="panel-heading"><div><h3>Bảng lương</h3><p>Thực nhận = Tổng tiền công + Thưởng − Khấu trừ</p></div><span class="metric-icon">${icon('wallet')}</span></header>
-        <div class="pay-row"><span>Lương KPI</span><b>${salaryValue(d.amount)}</b></div>
+        <div class="pay-row"><span>Tổng tiền công</span><b>${salaryValue(d.amount)}</b></div>
         <label class="pay-row"><span>＋ Thưởng (đ)</span><input type="number" id="bonus" min="0" step="1000" value="${bonus}" ${locked ? 'disabled' : ''}></label>
         <label class="pay-row"><span>－ Khấu trừ (đ)</span><input type="number" id="deduction" min="0" step="1000" value="${deduction}" ${locked ? 'disabled' : ''}></label>
         <div class="pay-row pay-total"><span>Thực nhận</span><b id="net" class="salary-value">${money(netSalary(d.amount, bonus, deduction))}</b></div>
@@ -92,7 +92,7 @@ export function render(root) {
 
     <section class="glass-card workspace-card">
       <details class="tf-details">
-        <summary><b>Chi tiết ${d.lines.length} buổi được tính công</b> — đơn giá từng buổi chỉ để đối chiếu, tổng lương tính theo KPI tháng</summary>
+        <summary><b>Chi tiết ${d.lines.length} buổi được tính công</b> — từng dòng cộng lại thành tổng tiền công</summary>
         <div class="table-scroll" style="max-height:56vh" tabindex="0"><table class="data-table" style="min-width:680px">
           <thead><tr><th>Ngày</th><th>Loại</th><th>Lớp</th><th>Giờ</th><th class="num">Số giờ</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
           <tbody>${d.lines.map((l) => `<tr><td class="nowrap">${fmtDate(l.date)}</td><td>${esc(TYPE_LABEL[l.type])}</td><td>${esc(l.classCode || l.className)}</td><td class="nowrap mono">${l.startTime}–${l.endTime}</td><td class="num mono">${fmtHours(l.hours)}</td><td class="num mono salary-blur">${money(l.rate)}</td><td class="num mono salary-blur">${money(l.amount)}</td></tr>`).join('')}</tbody>

@@ -223,6 +223,7 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
   });
   const form = $('#event-form', m.el);
   let hoursManual = isEdit && t !== 'personal' && Math.abs((d.hours || 0) - hoursBetween(d.startTime, d.endTime)) > 1e-6;
+  let rateManual = isEdit;
 
   const refresh = () => {
     if (t === 'makeup') {
@@ -260,10 +261,11 @@ export function openEventForm({ id = null, type = 'trial', date = null, onDone }
 
   form.addEventListener('input', (e) => {
     if (e.target.name === 'hours') hoursManual = true;
+    if (e.target.name === 'hourlyRate') rateManual = true;
     if (['startTime', 'endTime'].includes(e.target.name) && !hoursManual && form.hours) {
       form.hours.value = hoursBetween(form.startTime.value, form.endTime.value) || '';
     }
-    if (e.target.name === 'classId' && t === 'makeup') {
+    if (e.target.name === 'classId' && t === 'makeup' && !rateManual) {
       const c = store.getClass(e.target.value);
       if (c) form.hourlyRate.value = c.hourlyRate;
     }
