@@ -1,4 +1,4 @@
-const CACHE = 'teachflow-shell-v9';
+const CACHE = 'teachflow-shell-v10';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './icons/icon.svg',
   './fonts/Geist-Variable.woff2',

@@ -7,6 +7,24 @@ import { typeBadge, toast, confirmDialog, icon, headHTML } from '../ui.js';
 const STATUS = { draft: 'Nháp', checked: 'Đã kiểm tra', locked: 'Đã chốt' };
 const STATUS_TONE = { draft: 'slate', checked: 'blue', locked: 'green' };
 const salaryValue = (n) => `<span class="salary-value">${money(n)}</span>`;
+const OVERTIME_RATE = 180_000;
+
+function quarterOvertimeInfo(ym) {
+  const [year, month] = ym.split('-').map(Number);
+  const quarterStart = Math.floor((month - 1) / 3) * 3 + 1;
+  const quarterEnd = quarterStart + 2;
+  const extraHours = Array.from({ length: month - quarterStart + 1 }, (_, i) => {
+    const m = quarterStart + i;
+    return Math.max(0, store.monthSummary(`${year}-${String(m).padStart(2, '0')}`).hours - 70);
+  }).reduce((sum, h) => sum + h, 0);
+  const rounded = Math.round(extraHours * 100) / 100;
+  return {
+    quarter: Math.floor((month - 1) / 3) + 1,
+    accruedHours: rounded,
+    accrued: rounded * OVERTIME_RATE,
+    isQuarterEnd: month === quarterEnd,
+  };
+}
 
 export function render(root) {
   const ym = store.state.month;
@@ -23,6 +41,7 @@ export function render(root) {
 
   const drift = locked && (live.sum.amount !== sal.totalSalary || live.sum.hours !== sal.totalHours);
   const stale = locked ? [] : store.pastScheduled((e) => e.date.startsWith(ym));
+  const qInfo = quarterOvertimeInfo(ym);
 
   const byClass = new Map();
   for (const l of d.lines) {
@@ -62,6 +81,7 @@ export function render(root) {
       <article class="glass-card metric"><div class="metric-label">Tổng lớp<span class="metric-icon">${icon('box')}</span></div><strong>${d.classes}</strong><small>Lớp có giờ tính công</small></article>
       <article class="glass-card metric"><div class="metric-label">Tổng buổi<span class="metric-icon">${icon('list')}</span></div><strong>${d.sessions}</strong><small>Buổi tính công</small></article>
       <article class="glass-card metric"><div class="metric-label">Tổng giờ công<span class="metric-icon">${icon('clock')}</span></div><strong>${fmtHours(d.hours)} giờ</strong><small>Chính ${fmtHours(d.main)}h · Trial ${fmtHours(d.trial)}h · Bù ${fmtHours(d.makeup)}h</small></article>
+      <article class="glass-card metric"><div class="metric-label">Lương dư tích lũy quý ${qInfo.quarter}<span class="metric-icon">${icon('chart')}</span></div><strong class="salary-value">${money(qInfo.accrued)}</strong><small>${qInfo.isQuarterEnd ? `Chi trả ${fmtHours(qInfo.accruedHours)} giờ dư vào tháng cuối quý` : `${fmtHours(qInfo.accruedHours)} giờ vượt 70h/tháng · chi trả cuối quý`}</small></article>
     </div>
 
     <div class="workspace-split split-salary">
