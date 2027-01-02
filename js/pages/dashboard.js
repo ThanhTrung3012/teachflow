@@ -1,6 +1,6 @@
 // Trang Dashboard SoftUI: tổng quan theo tháng, KPI dial, biểu đồ giờ dạy theo ngày, kênh giờ công & lịch sắp tới.
 import { esc, money, fmtHours, fmtDate, fmtDM, todayISO, nowHM, DOW_SHORT, weekday, fmtMonth, daysInMonth } from '../util.js';
-import { netSalary, isCounted } from '../calc.js';
+import { netSalary, isCounted, kpiSalary } from '../calc.js';
 import * as store from '../store.js';
 import { monthPickerHTML, bindMonthPicker, monthTitle, typeBadge, emptyState, toast, icon, headHTML } from '../ui.js';
 import { openEventForm } from '../forms.js';
@@ -123,7 +123,7 @@ export function render(root) {
   const locked = sal?.status === 'locked';
   const { quarter, accruedHours, accrued: quarterOvertime, payout: overtimePayout } = quarterPay(ym);
   const net = netSalary(FIXED_MONTHLY_SALARY + overtimePayout, sal?.bonus, sal?.deduction);
-  const basePay = locked ? sal.totalSalary : sum.amount;
+  const kpiPay = locked ? sal.totalSalary : kpiSalary(sum.hours);
   const stale = store.pastScheduled((e) => e.date.startsWith(ym));
 
   const t = todayISO(), n = nowHM();
@@ -185,8 +185,8 @@ export function render(root) {
           <dd><strong>${fmtHours(sum.hours)} giờ</strong><small>${fmtHours(sum.doneHours)} giờ đã dạy trong tháng ${esc(fmtMonth(ym))}</small></dd>
         </div>
         <div class="overview-stat">
-          <dt><span class="metric-icon">${icon('wallet')}</span>Tiền công${locked ? ' (đã chốt)' : ' dự kiến'}</dt>
-          <dd><strong class="salary-value">${money(basePay)}</strong><small>Đã dạy ${money(sum.doneAmount)} · Dự kiến ${money(sum.plannedAmount)} (theo đơn giá buổi)</small></dd>
+          <dt><span class="metric-icon">${icon('wallet')}</span>Tiền công${locked ? '' : ' dự kiến'}</dt>
+          <dd><strong class="salary-value">${money(kpiPay)}</strong><small>11.000.000đ cho tối đa 70h · từ giờ 71 cộng 180.000đ/giờ</small></dd>
         </div>
         <div class="overview-stat">
           <dt><span class="metric-icon">${icon('chart')}</span>Lương dư (tích lũy quý ${quarter})</dt>

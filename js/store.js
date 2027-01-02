@@ -453,10 +453,10 @@ export async function saveSalary(ym, { bonus = 0, deduction = 0, status = 'draft
     mainHours: sum.byType.main.hours,
     trialHours: sum.byType.trial.hours,
     makeupHours: sum.byType.makeup.hours,
-    totalSalary: sum.amount,
+    totalSalary: sum.kpiAmount,
     bonus,
     deduction,
-    finalSalary: netSalary(sum.amount, bonus, deduction),
+    finalSalary: netSalary(sum.kpiAmount, bonus, deduction),
     status,
     lines: status === 'locked' ? lines : null, // ảnh chụp từng buổi để đối chiếu về sau
     lockedAt: status === 'locked' ? new Date().toISOString() : null,

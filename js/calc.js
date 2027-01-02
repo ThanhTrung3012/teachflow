@@ -84,11 +84,13 @@ export function summarize(events) {
     }
   }
   for (const k of Object.keys(byType)) byType[k].hours = round2(byType[k].hours);
+  const roundedHours = round2(hours);
   return {
     sessions,
     classes: classKeys.size,
-    hours: round2(hours),
+    hours: roundedHours,
     amount,
+    kpiAmount: kpiSalary(roundedHours),
     byType,
     cancelled,
     doneHours: round2(doneHours),

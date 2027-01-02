@@ -1,6 +1,6 @@
 // Trang Lương SoftUI: tổng hợp theo tháng, thưởng / khấu trừ, thực nhận, và chốt lương.
 import { esc, money, fmtHours, fmtDate, fmtMonth, round2 } from '../util.js';
-import { netSalary, TYPE_LABEL } from '../calc.js';
+import { netSalary, TYPE_LABEL, kpiSalary } from '../calc.js';
 import * as store from '../store.js';
 import { typeBadge, toast, confirmDialog, icon, headHTML } from '../ui.js';
 
@@ -35,11 +35,11 @@ export function render(root) {
   const status = sal?.status || 'draft';
 
   const d = locked
-    ? { classes: sal.totalClasses, sessions: sal.totalSessions, hours: sal.totalHours, main: sal.mainHours, trial: sal.trialHours, makeup: sal.makeupHours, amount: sal.totalSalary, lines: sal.lines || [] }
-    : { classes: live.sum.classes, sessions: live.sum.sessions, hours: live.sum.hours, main: live.sum.byType.main.hours, trial: live.sum.byType.trial.hours, makeup: live.sum.byType.makeup.hours, amount: live.sum.amount, lines: live.lines };
+    ? { classes: sal.totalClasses, sessions: sal.totalSessions, hours: sal.totalHours, main: sal.mainHours, trial: sal.trialHours, makeup: sal.makeupHours, amount: sal.totalSalary, sessionAmount: (sal.lines || []).reduce((s, l) => s + l.amount, 0), lines: sal.lines || [] }
+    : { classes: live.sum.classes, sessions: live.sum.sessions, hours: live.sum.hours, main: live.sum.byType.main.hours, trial: live.sum.byType.trial.hours, makeup: live.sum.byType.makeup.hours, amount: kpiSalary(live.sum.hours), sessionAmount: live.sum.amount, lines: live.lines };
   const bonus = sal?.bonus || 0, deduction = sal?.deduction || 0;
 
-  const drift = locked && (live.sum.amount !== sal.totalSalary || live.sum.hours !== sal.totalHours);
+  const drift = locked && (live.sum.kpiAmount !== sal.totalSalary || live.sum.hours !== sal.totalHours);
   const stale = locked ? [] : store.pastScheduled((e) => e.date.startsWith(ym));
   const qInfo = quarterOvertimeInfo(ym);
 
@@ -60,12 +60,12 @@ export function render(root) {
   root.innerHTML = `
     ${headHTML(
       `Lương tháng ${fmtMonth(ym)}`,
-      'Tính theo từng buổi: số giờ × đơn giá của chính buổi đó, chỉ cộng các buổi có tính công.',
+      'Lương KPI: có giờ công nhận 11.000.000đ lương cứng cho tối đa 70 giờ; từ giờ thứ 71 cộng 180.000đ/giờ.',
       `<span class="badge ${STATUS_TONE[status] || 'slate'}"><i class="status-dot" aria-hidden="true"></i>${locked ? 'Đã chốt' : STATUS[status]}</span>${monthControls}`,
     )}
 
     ${locked ? `<div class="tf-alert tf-alert-info">🔒 Tháng này đã chốt${sal.lockedAt ? ' lúc ' + new Date(sal.lockedAt).toLocaleString('vi-VN') : ''}. Số liệu bên dưới là bản đã chốt và sẽ không tự thay đổi. Muốn sửa buổi dạy hoặc lương, hãy bấm "Mở khóa".</div>` : ''}
-    ${drift ? `<div class="tf-alert tf-alert-warn">⚠️ Dữ liệu buổi dạy hiện tại (${fmtHours(live.sum.hours)} giờ · ${money(live.sum.amount)}) khác bản đã chốt. Bản đã chốt vẫn được giữ nguyên.</div>` : ''}
+    ${drift ? `<div class="tf-alert tf-alert-warn">⚠️ Dữ liệu buổi dạy hiện tại (${fmtHours(live.sum.hours)} giờ · ${money(live.sum.kpiAmount)}) khác bản đã chốt. Bản đã chốt vẫn được giữ nguyên.</div>` : ''}
     ${stale.length ? `<div class="tf-alert tf-alert-warn">
       <div class="tf-alert-head">
         <b>⏰ Cần xác nhận ${stale.length} buổi đã qua giờ</b>
@@ -87,7 +87,8 @@ export function render(root) {
     <div class="workspace-split split-salary">
       <section class="glass-card workspace-card">
         <header class="panel-heading"><div><h3>Bảng lương</h3><p>Thực nhận = Tổng tiền công + Thưởng − Khấu trừ</p></div><span class="metric-icon">${icon('wallet')}</span></header>
-        <div class="pay-row"><span>Tổng tiền công</span><b>${salaryValue(d.amount)}</b></div>
+        <div class="pay-row"><span>Lương KPI</span><b>${salaryValue(d.amount)}</b></div>
+        <div class="pay-row"><span>Đối chiếu theo đơn giá buổi</span><b class="muted">${salaryValue(d.sessionAmount)}</b></div>
         <label class="pay-row"><span>＋ Thưởng (đ)</span><input type="number" id="bonus" min="0" step="1000" value="${bonus}" ${locked ? 'disabled' : ''}></label>
         <label class="pay-row"><span>－ Khấu trừ (đ)</span><input type="number" id="deduction" min="0" step="1000" value="${deduction}" ${locked ? 'disabled' : ''}></label>
         <div class="pay-row pay-total"><span>Thực nhận</span><b id="net" class="salary-value">${money(netSalary(d.amount, bonus, deduction))}</b></div>
@@ -112,7 +113,7 @@ export function render(root) {
 
     <section class="glass-card workspace-card">
       <details class="tf-details">
-        <summary><b>Chi tiết ${d.lines.length} buổi được tính công</b> — từng dòng cộng lại thành tổng tiền công</summary>
+        <summary><b>Chi tiết ${d.lines.length} buổi được tính công</b> — đơn giá từng buổi để đối chiếu, tổng lương tính theo KPI tháng</summary>
         <div class="table-scroll" style="max-height:56vh" tabindex="0"><table class="data-table" style="min-width:680px">
           <thead><tr><th>Ngày</th><th>Loại</th><th>Lớp</th><th>Giờ</th><th class="num">Số giờ</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
           <tbody>${d.lines.map((l) => `<tr><td class="nowrap">${fmtDate(l.date)}</td><td>${esc(TYPE_LABEL[l.type])}</td><td>${esc(l.classCode || l.className)}</td><td class="nowrap mono">${l.startTime}–${l.endTime}</td><td class="num mono">${fmtHours(l.hours)}</td><td class="num mono salary-blur">${money(l.rate)}</td><td class="num mono salary-blur">${money(l.amount)}</td></tr>`).join('')}</tbody>
@@ -136,7 +137,7 @@ export function render(root) {
   root.querySelector('#save-draft')?.addEventListener('click', () => save('draft', 'Đã lưu nháp.'));
   root.querySelector('#save-checked')?.addEventListener('click', () => save('checked', 'Đã đánh dấu đã kiểm tra.'));
   root.querySelector('#lock')?.addEventListener('click', async () => {
-    const net = netSalary(live.sum.amount, val('#bonus'), val('#deduction'));
+    const net = netSalary(live.sum.kpiAmount, val('#bonus'), val('#deduction'));
     const ok = await confirmDialog({
       title: `Chốt lương tháng ${fmtMonth(ym)}?`, okText: 'Chốt lương',
       message: `Thực nhận: <b>${money(net)}</b> (${fmtHours(live.sum.hours)} giờ, ${live.sum.sessions} buổi).<br>Sau khi chốt, số liệu được giữ cố định và <b>không thể sửa các buổi dạy của tháng này</b> cho tới khi bạn mở khóa.${stale.length ? `<br><br>⚠️ Còn ${stale.length} buổi đã qua nhưng chưa xác nhận "Đã dạy".` : ''}`,
